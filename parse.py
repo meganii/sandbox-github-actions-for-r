@@ -62,7 +62,9 @@ def get_timeline_df(text: str) -> pd.DataFrame:
         for username in get_users_from_sb_text(body):
             rows.append({"Name": username, "Date": date_str})
 
-    return pd.DataFrame(rows, columns=['Name', 'Date'])
+    df = pd.DataFrame(rows, columns=['Name', 'Date'])
+    # 同じユーザーが同月に複数回記載されていても1行にまとめる
+    return df.drop_duplicates(subset=['Name', 'Date']).reset_index(drop=True)
 
 def sanitize_filename(name: str) -> str:
     # パス区切りやOS禁則文字を置換
