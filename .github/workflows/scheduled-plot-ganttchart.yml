@@ -12,7 +12,7 @@ jobs:
       contents: write
     timeout-minutes: 360
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install dependencies
         run: |
@@ -26,9 +26,9 @@ jobs:
         shell: bash
         run: echo "RENV_PATHS_ROOT=${{ runner.temp }}/renv" >> $GITHUB_ENV
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
-          python-version: '3.10.4'
+          python-version: '3.13'
           cache: 'pip' # caching pip dependencies
       - run: pip install -r requirements.txt
 
@@ -70,7 +70,7 @@ jobs:
         if: steps.diff.outcome == 'failure'
 
       - name: Restore Renv package cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ${{ env.RENV_PATHS_ROOT }}
           key: ${{ steps.get-version.outputs.os-version }}-${{ steps.get-version.outputs.r-version }}-${{ inputs.cache-version }}-${{ hashFiles('renv.lock') }}
