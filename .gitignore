@@ -1,11 +1,4 @@
-# For R
-.Rproj.user
-.Rhistory
-.RData
-.Ruserdata
-.cache
-.local
-.config
+# Generated data
 data.csv
 
 # For Python
