@@ -1,4 +1,4 @@
-name: Scheduled plot for ganttchart
+name: Scheduled plot for activity charts
 
 on:
   schedule:
@@ -10,47 +10,45 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    timeout-minutes: 360
+    timeout-minutes: 30
+    env:
+      TZ: "Asia/Tokyo"
     steps:
       - uses: actions/checkout@v7
 
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt -y install libcurl4-openssl-dev libssl-dev zlib1g-dev libxml2-dev libpng-dev libjpeg-dev libmagick++-dev fonts-ipafont pngquant
+          sudo apt -y install libcairo2 fonts-ipafont pngquant
 
       - name: Update font cache
         run: fc-list | grep -i ipa
 
-      - name: Set RENV_PATHS_ROOT
-        shell: bash
-        run: echo "RENV_PATHS_ROOT=${{ runner.temp }}/renv" >> $GITHUB_ENV
-
-      - uses: actions/setup-python@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with:
-          python-version: '3.14.5'
-          cache: 'pip' # caching pip dependencies
-      - run: pip install -r requirements.txt
+          enable-cache: true
 
-      - uses: r-lib/actions/setup-r@v2
-        with:
-          r-version: '4.2.1' # The R version to download (if necessary) and use.
-
-      - uses: r-lib/actions/setup-renv@v2
-
-      - name: Set Date
-        env:
-          TZ: "Asia/Tokyo"
-        run: echo "CURRENT_DATETIME=$(date +'%Y-%m-%d')" >> $GITHUB_ENV
+      - name: Sync dependencies
+        run: uv sync --locked
 
       - name: Parse page
-        run: python3 parse.py
+        run: uv run --no-sync parse.py
 
-      - name: Run RScript
-        run: Rscript plot.R
+      - name: Plot gantt chart
+        run: uv run --no-sync plot.py
+
+      - name: Plot timeline and attendance heatmaps
+        run: uv run --no-sync plot_heatmap.py
 
       - name: Optimize png
-        run: pngquant --ext=.png --floyd=1 --speed=1 --verbose --force 256 images/*.png
+        run: |
+          mapfile -t files < <(git ls-files -m -o --exclude-standard -- 'images/*.png')
+          if [ "${#files[@]}" -gt 0 ]; then
+            pngquant --ext=.png --floyd=1 --speed=1 --verbose --force 256 "${files[@]}"
+          else
+            echo "No PNG files changed."
+          fi
       
       - name: Diff
         id: diff
@@ -68,10 +66,3 @@ jobs:
           git commit -m "Update"
           git push
         if: steps.diff.outcome == 'failure'
-
-      - name: Restore Renv package cache
-        uses: actions/cache@v6
-        with:
-          path: ${{ env.RENV_PATHS_ROOT }}
-          key: ${{ steps.get-version.outputs.os-version }}-${{ steps.get-version.outputs.r-version }}-${{ inputs.cache-version }}-${{ hashFiles('renv.lock') }}
-          restore-keys: ${{ steps.get-version.outputs.os-version }}-${{ steps.get-version.outputs.r-version }}-${{inputs.cache-version }}-
