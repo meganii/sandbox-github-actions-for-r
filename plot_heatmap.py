@@ -471,25 +471,12 @@ def draw_recent(
     plt.close(fig)
 
 
-def year_fingerprint(
-    year: int,
-    df_year: pd.DataFrame,
-    icons_dir: Path,
-    source_hash: str,
-) -> str:
+def year_fingerprint(year: int, df_year: pd.DataFrame, source_hash: str) -> str:
+    """Cache key for a yearly heatmap based on its participation data and renderer code."""
     h = hashlib.sha256()
     h.update(f"{year}\n{source_hash}\n".encode("utf-8"))
     for row in df_year.sort_values(["Date", "Name"]).itertuples(index=False):
         h.update(f"{row.Name}\t{row.Date:%Y-%m-%d}\n".encode("utf-8"))
-    for name in sorted(df_year["Name"].unique()):
-        h.update(name.encode("utf-8"))
-        h.update(b"\0")
-        path = icons_dir / f"{sanitize_filename(name)}.png"
-        if path.exists():
-            h.update(path.read_bytes())
-        else:
-            h.update(b"<missing>")
-        h.update(b"\0")
     return h.hexdigest()
 
 
@@ -537,7 +524,7 @@ def main() -> None:
     for year in years:
         year_months = pd.PeriodIndex([m for m in all_months if m.year == year], freq="M")
         df_year = df[df["Date"].dt.year == year].copy()
-        fingerprint = year_fingerprint(year, df_year, args.icons_dir, source_hash)
+        fingerprint = year_fingerprint(year, df_year, source_hash)
         new_manifest[str(year)] = fingerprint
 
         heatmap_path = args.output_dir / f"activeusers_attendance_{year}.png"
