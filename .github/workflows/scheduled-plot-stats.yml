@@ -10,56 +10,42 @@ jobs:
     runs-on: ubuntu-24.04
     permissions:
       contents: write
-    timeout-minutes: 360
+    timeout-minutes: 30
+    env:
+      TZ: "Asia/Tokyo"
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7
 
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt -y install r-base-dev libmagick++-dev fonts-ipafont 
+          sudo apt -y install fonts-ipafont pngquant
 
-      - name: Update font cache
-        run: fc-list | grep -i ipa
-
-      - name: Set RENV_PATHS_ROOT
-        shell: bash
-        run: echo "RENV_PATHS_ROOT=${{ runner.temp }}/renv" >> $GITHUB_ENV
-
-      - uses: r-lib/actions/setup-r@v2
+      - uses: actions/setup-python@v7
         with:
-          r-version: '4.2.1' # The R version to download (if necessary) and use.
+          python-version: '3.14.5'
+          cache: 'pip' # caching pip dependencies
+      - run: pip install -r requirements.txt
 
-      - uses: r-lib/actions/setup-renv@v2
+      - name: Plot stats
+        run: python3 plot_stats.py
 
-      - name: Set Date
-        env:
-          TZ: "Asia/Tokyo"
-        run: echo "CURRENT_DATETIME=$(date +'%Y-%m-%d')" >> $GITHUB_ENV
+      - name: Optimize png
+        run: pngquant --ext=.png --floyd=1 --speed=1 --verbose --force 256 images/stats.png
 
-      - name: Run RScript
-        run: Rscript plot_stats.R
-      
       - name: Diff
         id: diff
         run: |
-          git add -N .
+          git add -N images
           git diff --name-only --exit-code
         continue-on-error: true
-      
+
       - name: Commit files
         run: |
           set -x
-          git config user.name github-actions[bot]
-          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git config user.name github-actions
+          git config user.email github-actions@github.com
           git add images
           git commit -m "Update"
           git push
         if: steps.diff.outcome == 'failure'
-
-      - name: Restore Renv package cache
-        uses: actions/cache@v3
-        with:
-          path: ${{ env.RENV_PATHS_ROOT }}
-          key: ${{ steps.get-version.outputs.os-version }}-${{ steps.get-version.outputs.r-version }}-${{ inputs.cache-version }}-${{ hashFiles('renv.lock') }}
-          restore-keys: ${{ steps.get-version.outputs.os-version }}-${{ steps.get-version.outputs.r-version }}-${{inputs.cache-version }}-
