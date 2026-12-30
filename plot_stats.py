@@ -1,3 +1,4 @@
+import io
 import argparse
 from pathlib import Path
 
@@ -8,8 +9,8 @@ import requests
 from matplotlib.ticker import FuncFormatter, MultipleLocator
 
 DEFAULT_URL = (
-    "https://raw.githubusercontent.com/meganii/"
-    "sandbox-github-actions-scheduler/main/villagepump/stats/pages.json"
+    "https://github.com/meganii/sandbox-github-actions-scheduler/"
+    "releases/latest/download/pages.parquet"
 )
 DEFAULT_OUTPUT = Path("./images/stats.png")
 PAGE_UNIT = 1000
@@ -25,11 +26,16 @@ WARM_ACCENT = "#C96F4A"
 def fetch_pages(url: str) -> pd.DataFrame:
     response = requests.get(url, timeout=60)
     response.raise_for_status()
-    payload = response.json()
-    pages = payload["pages"] if isinstance(payload, dict) else payload
 
-    df = pd.DataFrame(pages, columns=["title", "created", "updated"])
+    df = pd.read_parquet(
+        io.BytesIO(response.content),
+        columns=["title", "created", "updated"],
+    )
+
+    # 旧 stats/pages.json は created 昇順だったので明示的に並べ替える
+    df = df.sort_values(["created", "title"]).reset_index(drop=True)
     df.insert(0, "page_num", range(1, len(df) + 1))
+
     df["created"] = (
         pd.to_datetime(df["created"], unit="s", utc=True)
         .dt.tz_localize(None)
