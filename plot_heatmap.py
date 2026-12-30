@@ -236,13 +236,12 @@ def draw_recent(
     row_pitch = 56
     col_pitch = 52
     avatar_px = 38
-    label_icon_px = 34
-    icon_gap = 8
     name_area = 175
+    name_gap = 14
     count_area = 30
     footer_h = 52
 
-    mat_x = margin_left + label_icon_px + icon_gap + name_area + 16
+    mat_x = margin_left + name_area + name_gap
     mat_w = len(months) * col_pitch
     count_x = mat_x + mat_w + 12
     width = count_x + count_area + margin_right
@@ -275,7 +274,6 @@ def draw_recent(
 
     icon_cache: dict[str, Image.Image | None] = {}
     avatar_cache: dict[tuple[str, int], np.ndarray | None] = {}
-    label_cache: dict[tuple[str, int], np.ndarray | None] = {}
 
     def get_icon(name: str) -> Image.Image | None:
         if name not in icon_cache:
@@ -288,13 +286,6 @@ def draw_recent(
             icon = get_icon(name)
             avatar_cache[key] = circular_avatar(icon, size) if icon else None
         return avatar_cache[key]
-
-    def get_label_avatar(name: str, size: int) -> np.ndarray | None:
-        key = (name, size)
-        if key not in label_cache:
-            icon = get_icon(name)
-            label_cache[key] = circular_label_avatar(icon, size) if icon else None
-        return label_cache[key]
 
     # Monthly participant counts
     month_counts = [0] * len(months)
@@ -343,27 +334,12 @@ def draw_recent(
                     zorder=1,
                 )
 
-        # Left label: avatar + name
-        icon_x = margin_left
-        label_avatar = get_label_avatar(name, label_icon_px)
-        if label_avatar is not None:
-            ax.imshow(
-                label_avatar,
-                extent=(
-                    icon_x,
-                    icon_x + label_icon_px,
-                    yc - label_icon_px / 2,
-                    yc + label_icon_px / 2,
-                ),
-                interpolation="bilinear",
-                zorder=3,
-                aspect="auto",
-            )
+        # Right-aligned user name
         ax.text(
-            icon_x + label_icon_px + icon_gap,
+            mat_x - name_gap,
             yc,
             name,
-            ha="left",
+            ha="right",
             va="center",
             fontsize=pt(15),
             color=INK,
