@@ -40,7 +40,13 @@ jobs:
         run: python3 plot_heatmap.py
 
       - name: Optimize png
-        run: pngquant --ext=.png --floyd=1 --speed=1 --verbose --force 256 images/*.png
+        run: |
+          mapfile -t files < <(git ls-files -m -o --exclude-standard -- 'images/*.png')
+          if [ "${#files[@]}" -gt 0 ]; then
+            pngquant --ext=.png --floyd=1 --speed=1 --verbose --force 256 "${files[@]}"
+          else
+            echo "No PNG files changed."
+          fi
       
       - name: Diff
         id: diff

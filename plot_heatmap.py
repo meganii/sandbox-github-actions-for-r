@@ -1,4 +1,6 @@
 import argparse
+import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -218,6 +220,7 @@ def draw_recent(
     icons_dir: Path,
     out_path: Path,
     dpi: int = 200,
+    highlight_last: bool = True,
 ) -> None:
     setup_fonts()
 
@@ -398,7 +401,7 @@ def draw_recent(
     )
     for c, month in enumerate(months):
         xc = col_center(c)
-        is_last = c == len(months) - 1
+        is_last = highlight_last and c == len(months) - 1
         ax.text(
             xc,
             top_y + 18,
@@ -468,6 +471,28 @@ def draw_recent(
     plt.close(fig)
 
 
+def year_fingerprint(
+    year: int,
+    df_year: pd.DataFrame,
+    icons_dir: Path,
+    source_hash: str,
+) -> str:
+    h = hashlib.sha256()
+    h.update(f"{year}\n{source_hash}\n".encode("utf-8"))
+    for row in df_year.sort_values(["Date", "Name"]).itertuples(index=False):
+        h.update(f"{row.Name}\t{row.Date:%Y-%m-%d}\n".encode("utf-8"))
+    for name in sorted(df_year["Name"].unique()):
+        h.update(name.encode("utf-8"))
+        h.update(b"\0")
+        path = icons_dir / f"{sanitize_filename(name)}.png"
+        if path.exists():
+            h.update(path.read_bytes())
+        else:
+            h.update(b"<missing>")
+        h.update(b"\0")
+    return h.hexdigest()
+
+
 def make_thumbnail(src_path: Path, dst_path: Path, width: int) -> None:
     with Image.open(src_path) as im:
         height = round(im.height * width / im.width)
@@ -481,10 +506,9 @@ def main() -> None:
     parser.add_argument("--icons-dir", type=Path, default=Path("./icons"))
     parser.add_argument("--output-dir", type=Path, default=Path("./images"))
     parser.add_argument(
-        "--recent-months",
-        type=int,
-        default=12,
-        help="Number of months for the enlarged recent heatmap.",
+        "--force",
+        action="store_true",
+        help="Regenerate yearly heatmaps even when their data has not changed.",
     )
     args = parser.parse_args()
 
@@ -500,12 +524,50 @@ def main() -> None:
     make_thumbnail(overview_path, overview_thumb, width=720)
     print(f"Wrote {overview_path} and {overview_thumb}")
 
-    recent_months = all_months[-args.recent_months :]
-    recent_path = args.output_dir / "activeusers_attendance.png"
-    draw_recent(df, recent_months, args.icons_dir, recent_path)
-    recent_thumb = args.output_dir / "activeusers_attendance_thumb.png"
-    make_thumbnail(recent_path, recent_thumb, width=480)
-    print(f"Wrote {recent_path} and {recent_thumb}")
+    manifest_path = args.output_dir / ".heatmap_manifest.json"
+    manifest: dict[str, str] = {}
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+
+    source_hash = hashlib.sha256(Path(__file__).resolve().read_bytes()).hexdigest()
+    latest_month = all_months[-1]
+    new_manifest: dict[str, str] = {}
+    years = sorted({m.year for m in all_months})
+
+    for year in years:
+        year_months = pd.PeriodIndex([m for m in all_months if m.year == year], freq="M")
+        df_year = df[df["Date"].dt.year == year].copy()
+        fingerprint = year_fingerprint(year, df_year, args.icons_dir, source_hash)
+        new_manifest[str(year)] = fingerprint
+
+        heatmap_path = args.output_dir / f"activeusers_attendance_{year}.png"
+        thumb_path = args.output_dir / f"activeusers_attendance_{year}_thumb.png"
+        unchanged = (
+            not args.force
+            and manifest.get(str(year)) == fingerprint
+            and heatmap_path.exists()
+            and thumb_path.exists()
+        )
+        if unchanged:
+            print(f"Unchanged {heatmap_path}")
+            continue
+
+        draw_recent(
+            df_year,
+            year_months,
+            args.icons_dir,
+            heatmap_path,
+            highlight_last=latest_month in year_months,
+        )
+        make_thumbnail(heatmap_path, thumb_path, width=480)
+        print(f"Wrote {heatmap_path} and {thumb_path}")
+
+    if new_manifest != manifest:
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        manifest_path.write_text(
+            json.dumps(new_manifest, indent=2, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
 
 
 if __name__ == "__main__":
