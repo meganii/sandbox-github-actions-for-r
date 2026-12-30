@@ -69,13 +69,13 @@ def plot_stats(df: pd.DataFrame, month_counts: pd.DataFrame, df2: pd.DataFrame, 
     fig, (ax1, ax2) = plt.subplots(
         2,
         1,
-        figsize=(13, 12),
+        figsize=(13, 8.8),
         dpi=200,
         sharex=True,
         facecolor=PAPER,
-        gridspec_kw={"hspace": 0.32},
+        gridspec_kw={"hspace": 0.16, "height_ratios": [1.15, 1]},
     )
-    plt.subplots_adjust(left=0.09, right=0.97, top=0.95, bottom=0.14)
+    plt.subplots_adjust(left=0.09, right=0.97, top=0.94, bottom=0.15)
 
     for ax in (ax1, ax2):
         ax.set_facecolor(PAPER)
@@ -97,8 +97,9 @@ def plot_stats(df: pd.DataFrame, month_counts: pd.DataFrame, df2: pd.DataFrame, 
         linewidths=1.2,
         zorder=4,
     )
-    ax1.set_title("Total pages", loc="left", fontsize=20, color=INK, pad=14, fontweight="bold")
+    ax1.set_title("Total pages", loc="left", fontsize=17, color=INK, pad=8, fontweight="bold")
     ax1.set_ylabel("page_num", fontsize=13, color=INK)
+    ax1.tick_params(axis="x", which="both", bottom=False)
     ax1.yaxis.set_major_locator(MultipleLocator(5000))
     ax1.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:,.0f}"))
 
@@ -111,7 +112,7 @@ def plot_stats(df: pd.DataFrame, month_counts: pd.DataFrame, df2: pd.DataFrame, 
         alpha=0.85,
         zorder=3,
     )
-    ax2.set_title("Pages per month", loc="left", fontsize=20, color=INK, pad=14, fontweight="bold")
+    ax2.set_title("Pages per month", loc="left", fontsize=17, color=INK, pad=8, fontweight="bold")
     ax2.set_ylabel("page_num", fontsize=13, color=INK)
     ax2.set_xlabel("Created Month", fontsize=14, color=INK, labelpad=10)
     ax2.yaxis.set_major_locator(MultipleLocator(400))
